@@ -1,6 +1,6 @@
-// XIAO ESP32-S3 Sense: lector microSD USB de solo lectura.
+// XIAO ESP32-S3 Sense: lector/grabador microSD USB.
 // Arduino-ESP32 3.x; USB Mode = USB-OTG (TinyUSB).
-// Sin montaje FAT, sin formateo y sin ninguna escritura en la tarjeta.
+// Sin montaje FAT ni formateo automático; el host controla el sistema de archivos.
 #include <Arduino.h>
 #include <USB.h>
 #include <USBMSC.h>
@@ -92,9 +92,35 @@ static int32_t readBlocks(uint32_t lba, uint32_t offset, void *buffer, uint32_t 
   return static_cast<int32_t>(size);
 }
 
-// Rechaza incluso escrituras inesperadas del sistema operativo.
-static int32_t denyWrite(uint32_t, uint32_t, uint8_t *, uint32_t) {
-  return -1;
+// Las escrituras parciales conservan los bytes vecinos del sector.
+static int32_t writeBlocks(uint32_t lba, uint32_t offset, uint8_t *buffer, uint32_t size) {
+  if (!ready || size > INT32_MAX) return -1;
+  uint64_t pos = uint64_t(lba) * BLOCK_BYTES + offset;
+  const uint64_t limit = uint64_t(sectorCount) * BLOCK_BYTES;
+  if (pos > limit || size > limit - pos) return -1;
+  const uint8_t *in = buffer;
+  uint32_t remaining = size;
+
+  while (remaining) {
+    const uint32_t sector = static_cast<uint32_t>(pos / BLOCK_BYTES);
+    const uint32_t skip = static_cast<uint32_t>(pos % BLOCK_BYTES);
+    uint32_t blocks = 1;
+    if (skip == 0 && remaining >= BLOCK_BYTES) {
+      blocks = remaining / BLOCK_BYTES;
+      if (blocks > CHUNK_BLOCKS) blocks = CHUNK_BLOCKS;
+    }
+    uint32_t take = blocks * BLOCK_BYTES - skip;
+    if (take > remaining) take = remaining;
+    if (skip != 0 || take != blocks * BLOCK_BYTES) {
+      if (sdmmc_read_sectors(&card, scratch, sector, blocks) != ESP_OK) return -1;
+    }
+    memcpy(scratch + skip, in, take);
+    if (sdmmc_write_sectors(&card, scratch, sector, blocks) != ESP_OK) return -1;
+    in += take;
+    pos += take;
+    remaining -= take;
+  }
+  return static_cast<int32_t>(size);
 }
 
 static bool startStop(uint8_t, bool start, bool loadEject) {
@@ -113,11 +139,11 @@ void setup() {
   ready = initCard();
   msc.vendorID("Seeed");
   msc.productID("XIAO SD Reader");
-  msc.productRevision("1.0");
+  msc.productRevision("1.1");
   msc.onRead(readBlocks);
-  msc.onWrite(denyWrite);
+  msc.onWrite(writeBlocks);
   msc.onStartStop(startStop);
-  msc.isWritable(false);
+  msc.isWritable(true);
   msc.mediaPresent(ready);
   // Si falla la SD, exponer un lector sin medio, nunca un disco ficticio.
   if (!msc.begin(ready ? sectorCount : 1, BLOCK_BYTES)) {
@@ -126,7 +152,7 @@ void setup() {
     Serial.println("No se pudo iniciar USB MSC.");
   }
   USB.begin();
-  Serial.println(ready ? "USB MSC listo (solo lectura)." : "SD no disponible. No formatear.");
+  Serial.println(ready ? "USB MSC listo (lectura y escritura)." : "SD no disponible. No formatear.");
 }
 
 void loop() {
