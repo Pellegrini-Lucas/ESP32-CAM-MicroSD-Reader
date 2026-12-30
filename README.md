@@ -57,7 +57,7 @@ El controlador SDSPI inicializa la tarjeta, obtiene su capacidad y lee sectores 
 
 ## Estado y limitaciones
 
-- La versión 1.0 se probó en Windows con el hardware indicado, incluyendo compilación, carga y lectura de directorios.
+- Las versiones 1.0 y 1.1 se compilaron y cargaron en el hardware indicado. En Windows, se comprobó el acceso a directorios y, con la versión 1.1, la creación, el renombrado y la eliminación de una carpeta temporal en la microSD. No se probaron transferencias de archivos grandes ni el formateo.
 - No se han medido tasas de transferencia ni probado otros sistemas operativos de forma sistemática.
 - Lectura y escritura habilitadas en la versión 1.1; sin soporte de intercambio en caliente. Expulsá la unidad antes de desconectarla.
 - Para futuras cargas, si Arduino no puede entrar automáticamente en modo de programación, mantené BOOT presionado, pulsá RESET y luego soltá BOOT para seleccionar el puerto de descarga que aparezca.
