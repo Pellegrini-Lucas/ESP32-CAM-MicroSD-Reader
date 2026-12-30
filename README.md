@@ -1,13 +1,13 @@
 # ESP32-CAM MicroSD Reader
 
-Convierte un **Seeed Studio XIAO ESP32-S3 Sense** en un lector de tarjetas microSD USB de solo lectura. Permite acceder a los archivos de una tarjeta desde la computadora sin comprar un adaptador dedicado.
+Convierte un **Seeed Studio XIAO ESP32-S3 Sense** en un lector y grabador de tarjetas microSD USB. Permite acceder a los archivos de una tarjeta desde la computadora sin comprar un adaptador dedicado.
 
 ## Características
 
 - Usa USB Mass Storage Class (MSC) con el USB nativo del ESP32-S3.
 - Lee sectores de la microSD por SPI mediante las bibliotecas de Espressif.
 - No monta ni formatea la tarjeta en el ESP32.
-- Rechaza las escrituras del sistema operativo para proteger los archivos existentes.
+- Permite leer, copiar, crear, modificar y borrar archivos desde el sistema operativo.
 - No requiere Wi-Fi, un servidor ni hardware adicional aparte de la placa, su expansión Sense y el cable USB de datos.
 
 ## Hardware compatible
@@ -45,7 +45,7 @@ Probado en un **XIAO ESP32-S3 Sense** con ranura microSD de la placa de expansi�
 
 ## Uso
 
-Abrí el Explorador de archivos y buscá la unidad USB nueva en **Este equipo**. Podés explorar las carpetas y copiar archivos a la computadora, pero el firmware no permite editar ni borrar archivos de la tarjeta.
+Abrí el Explorador de archivos y buscá la unidad USB nueva en **Este equipo**. Podés explorar, copiar, modificar, crear y borrar archivos desde la computadora. La versión 1.1 habilita la escritura; respaldá los archivos importantes antes de modificar la tarjeta.
 
 Expulsá la unidad desde el sistema operativo antes de desconectarla. Para cambiar de tarjeta, desconectá el USB, insertá la otra tarjeta y volvé a conectar.
 
@@ -53,12 +53,12 @@ Si Windows pide formatear la tarjeta, cancelá: puede que el sistema de archivos
 
 ## Funcionamiento
 
-El controlador SDSPI inicializa la tarjeta, obtiene su capacidad y lee sectores de 512 bytes. TinyUSB presenta esos sectores al host a través de USB MSC. Las peticiones se gestionan con un búfer DMA de hasta 8 sectores, validación de límites y soporte de lecturas parciales. La frecuencia SPI se fija en 10 MHz de forma conservadora. El controlador informa que el medio no es escribible y rechaza todas las solicitudes de escritura.
+El controlador SDSPI inicializa la tarjeta, obtiene su capacidad y lee sectores de 512 bytes. TinyUSB presenta esos sectores al host a través de USB MSC. Las peticiones se gestionan con un búfer DMA de hasta 8 sectores, validación de límites y soporte de lecturas parciales. La frecuencia SPI se fija en 10 MHz de forma conservadora. El controlador informa que el medio es escribible y escribe los sectores con sdmmc_write_sectors. Las escrituras parciales leen primero el sector y conservan los bytes no modificados.
 
 ## Estado y limitaciones
 
-- Compilación, carga y acceso a las carpetas de una microSD verificados en Windows con el hardware indicado.
+- La versión 1.0 se probó en Windows con el hardware indicado, incluyendo compilación, carga y lectura de directorios.
 - No se han medido tasas de transferencia ni probado otros sistemas operativos de forma sistemática.
-- Solo lectura; no es un lector/grabador ni cuenta con soporte de intercambio en caliente.
+- Lectura y escritura habilitadas en la versión 1.1; sin soporte de intercambio en caliente. Expulsá la unidad antes de desconectarla.
 - Para futuras cargas, si Arduino no puede entrar automáticamente en modo de programación, mantené BOOT presionado, pulsá RESET y luego soltá BOOT para seleccionar el puerto de descarga que aparezca.
 
